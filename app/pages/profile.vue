@@ -46,6 +46,11 @@ const languages = [
 ]
 
 // Methods
+
+function handleTabChange(tab) {
+  activeTab.value = tab
+}
+
 function startEditingProfile() {
   editedProfile.value = {
     displayName: userData.value.displayName,
@@ -114,7 +119,7 @@ async function handleSignOut() {
 <template>
   <div class="max-w-4xl mx-auto p-6">
     <!-- Identity Section -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+    <div class="card mb-6">
       <div class="flex items-start gap-6">
         <!-- Avatar -->
           <div class="relative">
@@ -161,44 +166,19 @@ async function handleSignOut() {
     </div>
 
     <!-- Tabs -->
-    <div class="border-b border-gray-200 mb-6">
-      <nav class="flex space-x-8">
-        <button
-          :class="[
-            'py-2 px-1 border-b-2 font-medium text-sm transition-colors',
-            activeTab === 'profile'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          ]"
-          @click="activeTab = 'profile'"
-        >
-          Profile
-        </button>
-        <button
-          :class="[
-            'py-2 px-1 border-b-2 font-medium text-sm transition-colors',
-            activeTab === 'settings'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          ]"
-          @click="activeTab = 'settings'"
-        >
-          Settings
-        </button>
-      </nav>
-    </div>
+     <TabsMenu :tabs="['profile', 'settings']" @tab-change="handleTabChange" />
 
     <!-- Tab Content -->
     <div class="space-y-6">
       <!-- Profile Tab -->
       <div v-if="activeTab === 'profile'" class="space-y-6">
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div class="card">
           <div class="flex justify-between items-center mb-6">
             <h2 class="text-xl font-semibold text-gray-900">Profile Information</h2>
             <button
               v-if="!isEditingProfile"
               @click="startEditingProfile"
-              class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+              class="btn-blue"
             >
               Edit Profile
             </button>
@@ -207,15 +187,15 @@ async function handleSignOut() {
           <!-- View Mode -->
           <div v-if="!isEditingProfile" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Display Name</label>
+              <label class="label-title-secondary">Display Name</label>
               <p class="text-gray-900">{{ userData.displayName || 'Not set' }}</p>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Bio</label>
+              <label class="label-title-secondary">Bio</label>
               <p class="text-gray-900">{{ userData.bio || 'No bio set' }}</p>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+              <label class="label-title-secondary">Location</label>
               <p class="text-gray-900">{{ userData.location || 'Not set' }}</p>
             </div>
           </div>
@@ -223,41 +203,41 @@ async function handleSignOut() {
           <!-- Edit Mode -->
           <div v-else class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Display Name</label>
-              <input
+              <label class="label-title-secondary">Display Name</label>
+              <input 
                 v-model="editedProfile.displayName"
                 type="text"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                class="select-dropdown"
               />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Bio</label>
+              <label class="label-title-secondary">Bio</label>
               <textarea
                 v-model="editedProfile.bio"
                 rows="3"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                class="select-dropdown"
                 placeholder="Tell us about yourself..."
               />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Location</label>
+              <label class="label-title-secondary">Location</label>
               <input
                 v-model="editedProfile.location"
                 type="text"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                class="select-dropdown"
                 placeholder="City, Country"
               />
             </div>
             <div class="flex gap-3">
               <button
                 @click="saveProfile"
-                class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+                class="btn-blue"
               >
                 Save Changes
               </button>
               <button
                 @click="cancelEditingProfile"
-                class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                class="btn-gray"
               >
                 Cancel
               </button>
@@ -269,29 +249,29 @@ async function handleSignOut() {
       <!-- Settings Tab -->
       <div v-if="activeTab === 'settings'" class="space-y-6">
         <!-- Account Settings -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 class="text-lg font-semibold text-gray-900 mb-4">Account</h3>
+        <div class="card">
+          <h3 class="card-heading mb-4">Account</h3>
           <div class="space-y-4">
             <div class="flex justify-between items-center">
-              <div>
-                <p class="font-medium text-gray-900">Email</p>
+              <div class="">
+                <p class="label-title">Email</p>
                 <p class="text-sm text-gray-500">{{ userData.email }}</p>
               </div>
               <button
                 @click="changeEmail"
-                class="text-indigo-600 hover:text-indigo-700 font-medium text-sm"
+                class="btn-gray"
               >
                 Change
               </button>
             </div>
             <div class="flex justify-between items-center">
               <div>
-                <p class="font-medium text-gray-900">Password</p>
+                <p class="label-title">Password</p>
                 <p class="text-sm text-gray-500">Last changed 30 days ago</p>
               </div>
               <button
                 @click="changePassword"
-                class="text-indigo-600 hover:text-indigo-700 font-medium text-sm"
+                class="btn-gray"
               >
                 Change
               </button>
@@ -300,14 +280,14 @@ async function handleSignOut() {
         </div>
 
         <!-- Experience Settings -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 class="text-lg font-semibold text-gray-900 mb-4">Experience</h3>
+        <div class="card">
+          <h3 class="card-heading mb-4">Experience</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Currency</label>
+              <label class="label-title-secondary">Currency</label>
               <select
                 v-model="userData.currency"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                class="select-dropdown"
               >
                 <option v-for="currency in currencies" :key="currency" :value="currency">
                   {{ currency }}
@@ -315,10 +295,10 @@ async function handleSignOut() {
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Language</label>
+              <label class="label-title-secondary">Language</label>
               <select
                 v-model="userData.language"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                class="select-dropdown"
               >
                 <option v-for="lang in languages" :key="lang.value" :value="lang.value">
                   {{ lang.label }}
@@ -326,7 +306,7 @@ async function handleSignOut() {
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Time Format</label>
+              <label class="label-title-secondary">Time Format</label>
               <div class="flex gap-4">
                 <label class="flex items-center">
                   <input
@@ -352,24 +332,24 @@ async function handleSignOut() {
         </div>
 
         <!-- Privacy Settings -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 class="text-lg font-semibold text-gray-900 mb-4">Privacy</h3>
+        <div class="card">
+          <h3 class="card-heading mb-4">Privacy</h3>
           <div class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Profile Visibility</label>
+              <label class="label-title-secondary">Profile Visibility</label>
               <select
                 v-model="userData.profileVisibility"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                class="select-dropdown"
               >
                 <option value="public">Public</option>
                 <option value="private">Private</option>
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Collection Visibility</label>
+              <label class="label-title-secondary">Collection Visibility</label>
               <select
                 v-model="userData.collectionVisibility"
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                class="select-dropdown"
               >
                 <option value="public">Public</option>
                 <option value="friends">Friends Only</option>
@@ -378,7 +358,7 @@ async function handleSignOut() {
             </div>
             <div class="flex justify-between items-center">
               <div>
-                <p class="font-medium text-gray-900">Activity Visibility</p>
+                <p class="label-title">Activity Visibility</p>
                 <p class="text-sm text-gray-500">Show your recent activity to others</p>
               </div>
               <label class="relative inline-flex items-center cursor-pointer">
@@ -387,19 +367,19 @@ async function handleSignOut() {
                   type="checkbox"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                <div class="selector-checkbox"></div>
               </label>
             </div>
           </div>
         </div>
 
         <!-- Notification Settings -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 class="text-lg font-semibold text-gray-900 mb-4">Notifications</h3>
+        <div class="card">
+          <h3 class="card-heading mb-4">Notifications</h3>
           <div class="space-y-4">
             <div class="flex justify-between items-center">
               <div>
-                <p class="font-medium text-gray-900">Email Notifications</p>
+                <p class="label-title">Email Notifications</p>
                 <p class="text-sm text-gray-500">Receive updates via email</p>
               </div>
               <label class="relative inline-flex items-center cursor-pointer">
@@ -408,12 +388,12 @@ async function handleSignOut() {
                   type="checkbox"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                <div class="selector-checkbox"></div>
               </label>
             </div>
             <div class="flex justify-between items-center">
               <div>
-                <p class="font-medium text-gray-900">In-App Notifications</p>
+                <p class="label-title">In-App Notifications</p>
                 <p class="text-sm text-gray-500">Show notifications in the app</p>
               </div>
               <label class="relative inline-flex items-center cursor-pointer">
@@ -422,12 +402,12 @@ async function handleSignOut() {
                   type="checkbox"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                <div class="selector-checkbox"></div>
               </label>
             </div>
             <div class="flex justify-between items-center">
               <div>
-                <p class="font-medium text-gray-900">Friend Activity</p>
+                <p class="label-title">Friend Activity</p>
                 <p class="text-sm text-gray-500">Updates when friends play games</p>
               </div>
               <label class="relative inline-flex items-center cursor-pointer">
@@ -436,12 +416,12 @@ async function handleSignOut() {
                   type="checkbox"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                <div class="selector-checkbox"></div>
               </label>
             </div>
             <div class="flex justify-between items-center">
               <div>
-                <p class="font-medium text-gray-900">Wishlist Alerts</p>
+                <p class="label-title">Wishlist Alerts</p>
                 <p class="text-sm text-gray-500">Notify when wishlist games are on sale</p>
               </div>
               <label class="relative inline-flex items-center cursor-pointer">
@@ -450,22 +430,22 @@ async function handleSignOut() {
                   type="checkbox"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                <div class="selector-checkbox"></div>
               </label>
             </div>
           </div>
         </div>
 
         <!-- Sign Out -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div class="card">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-semibold text-gray-900">Sign Out</h3>
+              <h3 class="card-heading">Sign Out</h3>
               <p class="text-sm text-gray-500 mt-1">Sign out of your account and return to the login page</p>
             </div>
             <button
               @click="handleSignOut"
-              class="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
+              class="btn-red"
             >
               Sign Out
             </button>

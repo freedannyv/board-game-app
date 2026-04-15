@@ -10,6 +10,8 @@ export default defineNuxtConfig({
     '@pinia/nuxt'
   ],
 
+  css: ['~/assets/css/main.css'],
+
   runtimeConfig: {
     // PRIVATE (server-only)
     supabaseSecretKey: process.env.NUXT_SUPABASE_SECRET_KEY,
