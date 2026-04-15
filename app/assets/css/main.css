@@ -37,3 +37,16 @@
 .selector-checkbox {
   @apply w-11 h-6 bg-gray-200 rounded-full;
 }
+
+
+.tab {
+  @apply py-2 px-1 border-b-2 font-medium text-sm transition-colors;
+}
+
+.tab-active {
+  @apply border-indigo-600 text-indigo-600;
+}
+
+.tab-inactive {
+  @apply border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300;
+}
