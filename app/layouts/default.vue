@@ -6,6 +6,8 @@ import AlertGlobalToast from '~/components/Alert/GlobalToast.vue'
 const route = useRoute()
 const router = useRouter()
 
+const authStore = useAuthStore()
+
 // const searchQuery = ref('')
 // const searchResults = ref([])
 // const searchLoading = ref(false)
@@ -84,8 +86,22 @@ const router = useRouter()
         </NuxtLink>
 
         <!-- Profile icon -->
+
+   
+
         <NuxtLink to="/profile" class="p-2 rounded-full hover:bg-gray-100 transition-colors">
-          <Icon name="mdi:account-circle" class="h-7 w-7 text-gray-600" />
+          <div   v-if="authStore.user?.user_metadata?.avatar_url"  class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
+            <img 
+              :src="authStore.user?.user_metadata?.avatar_url" 
+              :alt="authStore.user?.user_metadata?.full_name"
+              class="w-full h-full object-cover"
+            />
+          </div>
+          <Icon 
+            v-else 
+            name="mdi:account" 
+            class="w-7 h-7 text-gray-600"
+          />
         </NuxtLink>
       </div>
 

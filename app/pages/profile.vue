@@ -2,20 +2,24 @@
 // Page metadata
 definePageMeta({
   title: 'Profile',
-  description: 'Manage your profile and settings'
+  description: 'Manage your profile and settings',
+  middleware: 'auth'
 })
 
-// Tab state
-const activeTab = ref('profile')
+// Store
+const authStore = useAuthStore()
+const { signOut } = useAuth()
 
-// User data
+// ==========================
+// USER DATA (YOUR ORIGINAL STRUCTURE)
+// ==========================
 const userData = ref({
-  username: 'dannyv',
-  displayName: 'Danny V',
-  bio: 'Board game enthusiast and collector',
-  location: 'San Francisco, CA',
+  username: '',
+  displayName: '',
+  bio: '',
+  location: '',
   avatar: null,
-  email: 'danny@example.com',
+  email: '',
   currency: 'USD',
   language: 'en',
   timeFormat: '12h',
@@ -28,28 +32,59 @@ const userData = ref({
   wishlistAlerts: true
 })
 
-// Edit state
+// UI state
+const loading = ref(false)
+const errorMessage = ref('')
+
+// ==========================
+// SYNC FROM STORE (SAFE MAPPING)
+// ==========================
+watch(
+  () => authStore.profile,
+  (profile) => {
+    if (profile) {
+      userData.value.username = profile.username || ''
+      userData.value.displayName = profile.full_name || ''
+      userData.value.bio = profile.bio || ''
+    }
+  },
+  { immediate: true }
+)
+
+// ==========================
+// SYNC FROM AUTH USER (GOOGLE / EMAIL)
+// ==========================
+watch(
+  () => authStore.user,
+  (user) => {
+    if (!user) return
+
+    userData.value.email = user.email || ''
+    userData.value.avatar =
+      user.user_metadata?.avatar_url || null
+  },
+  { immediate: true }
+)
+
+// ==========================
+// TAB STATE (FIX)
+// ==========================
+const activeTab = ref('profile')
+
+function handleTabChange(tab) {
+  activeTab.value = tab
+}
+
+// ==========================
+// PROFILE EDITING STATE (FIX)
+// ==========================
 const isEditingProfile = ref(false)
+
 const editedProfile = ref({
   displayName: '',
   bio: '',
   location: ''
 })
-
-// Settings
-const currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD']
-const languages = [
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Español' },
-  { value: 'fr', label: 'Français' },
-  { value: 'de', label: 'Deutsch' }
-]
-
-// Methods
-
-function handleTabChange(tab) {
-  activeTab.value = tab
-}
 
 function startEditingProfile() {
   editedProfile.value = {
@@ -71,10 +106,30 @@ function saveProfile() {
   isEditingProfile.value = false
 }
 
+// ==========================
+// SETTINGS OPTIONS (FIX)
+// ==========================
+const currencies = ['USD', 'EUR', 'GBP', 'KHR']
+
+const languages = [
+  { value: 'en', label: 'English' },
+  { value: 'km', label: 'Khmer' }
+]
+
+// ==========================
+// PLACEHOLDER HANDLERS (FIX)
+// ==========================
+function changeEmail() {
+  console.log('Change email')
+}
+
+function changePassword() {
+  console.log('Change password')
+}
+
 function handleAvatarUpload(event) {
   const file = event.target.files?.[0]
   if (file) {
-    // In a real app, upload to server and get URL
     const reader = new FileReader()
     reader.onload = (e) => {
       userData.value.avatar = e.target?.result
@@ -83,35 +138,28 @@ function handleAvatarUpload(event) {
   }
 }
 
-function changePassword() {
-  // Open password change modal
-  console.log('Change password')
-}
-
-function changeEmail() {
-  // Open email change modal
-  console.log('Change email')
-}
-
+// ==========================
+// SIGN OUT (FIXED)
+// ==========================
 async function handleSignOut() {
-  const supabase = useSupabaseClient()
-  
+  loading.value = true
+  errorMessage.value = ''
+
   try {
-    const { error } = await supabase.auth.signOut()
-    
+    const { error } = await signOut()
+
     if (error) {
-      console.error('Error signing out:', error)
-      // Still redirect even if there's an error
-      await navigateTo('/auth')
-      return
+      errorMessage.value = error.message || 'Sign out failed'
     }
-    
-    // Successfully signed out, redirect to login
+
+    authStore.clearUser()
     await navigateTo('/auth')
-  } catch (error) {
-    console.error('Unexpected error during sign out:', error)
-    // Still redirect to login page
+  } catch (err) {
+    console.error(err)
+    errorMessage.value = 'Unexpected error during sign out'
     await navigateTo('/auth')
+  } finally {
+    loading.value = false
   }
 }
 </script>
