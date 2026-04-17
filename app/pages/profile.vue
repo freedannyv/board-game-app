@@ -1,5 +1,6 @@
 <script setup>
 import { useGlobalToastStore } from '~/stores/globalToast'
+import { Country, State, City } from 'country-state-city'
 
 // Page metadata
 definePageMeta({
@@ -19,7 +20,8 @@ const userData = ref({
   username: '',
   displayName: '',
   bio: '',
-  location: '',
+  country: '',
+  city: '',  
   avatar: null,
   email: '',
   currency: 'USD',
@@ -69,7 +71,8 @@ const syncUserData = () => {
     userData.value.username = profile.username || ''
     userData.value.displayName = profile.full_name || ''
     userData.value.bio = profile.bio || ''
-    userData.value.location = profile.location || ''
+    userData.value.country = profile.country || ''
+    userData.value.city = profile.city || ''
 
   }
   console.log('Syncing userData:', {
@@ -119,7 +122,8 @@ const editedProfile = ref({
   username: '',
   displayName: '',
   bio: '',
-  location: ''
+  country: '',
+  city: ''
 })
 
 function startEditingProfile() {
@@ -127,7 +131,8 @@ function startEditingProfile() {
     username: userData.value.username,
     displayName: userData.value.displayName,
     bio: userData.value.bio,
-    location: userData.value.location
+    country: userData.value.country,
+    city: userData.value.city
   }
   isEditingProfile.value = true
 }
@@ -162,7 +167,8 @@ async function saveProfile() {
       username: editedProfile.value.username.trim(), // 🔥 IMPORTANT
       full_name: editedProfile.value.displayName,
       bio: editedProfile.value.bio,
-      location: editedProfile.value.location
+      country: editedProfile.value.country,
+      city: editedProfile.value.city
     }
 
     // 🔥 Create vs Update
@@ -180,7 +186,8 @@ async function saveProfile() {
     // ✅ Sync UI
     userData.value.displayName = editedProfile.value.displayName
     userData.value.bio = editedProfile.value.bio
-    userData.value.location = editedProfile.value.location
+    userData.value.country = editedProfile.value.country
+    userData.value.city = editedProfile.value.city
     userData.value.username = payload.username
 
     isEditingProfile.value = false
@@ -281,6 +288,33 @@ async function handleSignOut() {
     loading.value = false
   }
 }
+
+// Country, state, city
+const countries = Country.getAllCountries()
+
+const selectedCountry = ref('')
+const cities = ref([])
+
+watch(() => editedProfile.value.country, (countryCode) => {
+  console.log('Country changed:', countryCode)
+  if (!countryCode) {
+    cities.value = []
+    return
+  }
+
+  // get states for country
+  const states = State.getStatesOfCountry(countryCode)
+
+  // flatten all cities
+  let allCities = []
+
+  states.forEach(state => {
+    const stateCities = City.getCitiesOfState(countryCode, state.isoCode)
+    allCities = [...allCities, ...stateCities]
+  })
+
+  cities.value = allCities
+})
 </script>
 
 <template>
@@ -368,7 +402,7 @@ async function handleSignOut() {
             </div>
             <div>
               <label class="label-title-secondary">Location</label>
-              <p class="text-gray-900">{{ userData.location || 'Not set' }}</p>
+              <p class="text-gray-900">{{ `${userData.city}, ${Country.getCountryByCode(userData.country)?.name}` || 'Not set' }}</p>
             </div>
           </div>
 
@@ -419,15 +453,19 @@ async function handleSignOut() {
                 placeholder="Tell us about yourself..."
               />
             </div>
-            <div>
-              <label class="label-title-secondary">Location</label>
-              <input
-                v-model="editedProfile.location"
-                type="text"
-                class="select-dropdown"
-                placeholder="City, Country"
-              />
+<div>
+              <label class="label-title-secondary">Country</label>
+              <select v-model="editedProfile.country" class="select-dropdown">
+                <option v-for="c in countries" :key="c.isoCode" :value="c.isoCode">
+                  {{ c.name }}
+                </option>
+              </select>
             </div>
+            <select v-model="editedProfile.city" class="select-dropdown">
+              <option v-for="city in cities" :key="city.name" :value="city.name">
+                {{ city.name }}
+              </option>
+            </select>
             <div class="flex gap-3">
               <button
                 @click="saveProfile"
