@@ -150,14 +150,18 @@ async function handleSignOut() {
 
     if (error) {
       errorMessage.value = error.message || 'Sign out failed'
+      return
     }
 
-    authStore.clearUser()
-    await navigateTo('/auth')
+    // 🔥 Force clear state immediately
+    authStore.$reset()
+
+    // 🔥 Hard redirect (important)
+    window.location.href = '/auth'
+
   } catch (err) {
     console.error(err)
-    errorMessage.value = 'Unexpected error during sign out'
-    await navigateTo('/auth')
+    window.location.href = '/auth'
   } finally {
     loading.value = false
   }

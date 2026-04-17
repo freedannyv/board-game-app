@@ -1,7 +1,7 @@
 <script setup>
 // Apply middleware for authentication and profile completion
 definePageMeta({
-  middleware: ['auth', 'profileComplete']
+  middleware: ['auth', 'profile-complete']
 })
 
 // import GameSection from '~/components/game/GameSection.vue'

@@ -1,22 +1,14 @@
 <script setup>
-const authStore = useAuthStore()
+onMounted(() => {
+  console.log('Confirm page - waiting for auth...')
 
-onMounted(async () => {
-  console.log('Confirm page loaded')
-
-  // Give Supabase time to restore session from URL
-  await new Promise(resolve => setTimeout(resolve, 500))
-
-  await authStore.initialize()
-
-  if (authStore.user) {
-    console.log('Session confirmed:', authStore.user)
-
-    // Let middleware handle profile logic
-    await navigateTo('/')
-  } else {
-    console.log('No session found, redirecting to auth')
-    await navigateTo('/auth')
-  }
+  // Just go home — plugin will handle everything
+  navigateTo('/')
 })
 </script>
+
+<template>
+  <div class="text-center mt-10">
+    <p class="text-gray-600">Signing you in...</p>
+  </div>
+</template>

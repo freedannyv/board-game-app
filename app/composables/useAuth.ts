@@ -74,11 +74,13 @@ export const useAuth = () => {
 
   const signOut = async () => {
     try {
-      const { error } = await supabase.auth.signOut()
+      console.log('Signing out at store...')
+      const data = await supabase.auth.signOut()
 
-      if (error) {
-        console.error('Sign out error:', error)
-        return { error }
+      console.log('Sign out response:', data)
+      if (data.error) {
+        console.error('Sign out error:', data.error)
+        return { error: data.error }
       }
 
       console.log('Sign out successful')
