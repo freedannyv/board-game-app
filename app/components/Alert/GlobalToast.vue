@@ -5,7 +5,6 @@ const globalToast = useGlobalToastStore()
 </script>
 
 <template>
-    <button @click="globalToast.show('Test message', 'fail')">Show Toast (GlobalToast.vue)</button>
   <transition name="fade">
     <div
       v-if="globalToast.visible"

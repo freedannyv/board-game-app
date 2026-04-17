@@ -159,6 +159,27 @@ export const useAuthStore = defineStore('auth', () => {
     console.log('Auth store initialization complete')
   }
 
+const checkUsernameExists = async (username, currentUserId) => {
+  if (!username) return false
+
+  const clean = username.trim().toLowerCase()
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, username')
+    .eq('username', clean)
+
+  if (error) {
+    console.error('Username check error:', error)
+    return false
+  }
+
+  // 🔥 exclude self
+  const filtered = data.filter(row => row.id !== currentUserId)
+
+  return filtered.length > 0
+}
+
   return {
     user,
     profile,
@@ -171,6 +192,7 @@ export const useAuthStore = defineStore('auth', () => {
     fetchProfile,
     createProfile,
     updateProfile,
-    initialize
+    initialize,
+    checkUsernameExists
   }
 })

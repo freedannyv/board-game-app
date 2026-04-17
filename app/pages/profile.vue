@@ -1,4 +1,6 @@
 <script setup>
+import { useGlobalToastStore } from '~/stores/globalToast'
+
 // Page metadata
 definePageMeta({
   title: 'Profile',
@@ -32,38 +34,71 @@ const userData = ref({
   wishlistAlerts: true
 })
 
-// UI state
+// Loading and error states
 const loading = ref(false)
 const errorMessage = ref('')
+
+// Username validation
+const usernameRegex = /^[a-zA-Z0-9_.]+$/
+const usernameError = computed(() => {
+  if (!editedProfile.value.username) return ''
+  if (editedProfile.value.username.length > 20) {
+    return 'Username must be 20 characters or less'
+  }
+  if (!usernameRegex.test(editedProfile.value.username)) {
+    return 'Username can only contain letters, numbers, _ and .'
+  }
+  return ''
+})
 
 // ==========================
 // SYNC FROM STORE (SAFE MAPPING)
 // ==========================
+const syncUserData = () => {
+  const user = authStore.user
+  const profile = authStore.profile
+
+  // From auth (Supabase)
+  if (user) {
+    userData.value.email = user.email || ''
+    userData.value.avatar = user.user_metadata?.avatar_url || null
+  }
+
+  // From profile (your DB)
+  if (profile) {
+    userData.value.username = profile.username || ''
+    userData.value.displayName = profile.full_name || ''
+    userData.value.bio = profile.bio || ''
+    userData.value.location = profile.location || ''
+
+  }
+  console.log('Syncing userData:', {
+    user: authStore.user,
+    profile: authStore.profile
+  })
+}
+
+// Username validation exists (debounce)
+let usernameTimeout = null
+const usernameTaken = ref(false)
+const checkingUsername = ref(false)
+
 watch(
-  () => authStore.profile,
-  (profile) => {
-    if (profile) {
-      userData.value.username = profile.username || ''
-      userData.value.displayName = profile.full_name || ''
-      userData.value.bio = profile.bio || ''
-    }
+  () => [authStore.user, authStore.profile],
+  () => {
+    syncUserData()
   },
   { immediate: true }
 )
 
-// ==========================
-// SYNC FROM AUTH USER (GOOGLE / EMAIL)
-// ==========================
 watch(
-  () => authStore.user,
-  (user) => {
-    if (!user) return
-
-    userData.value.email = user.email || ''
-    userData.value.avatar =
-      user.user_metadata?.avatar_url || null
-  },
-  { immediate: true }
+  () => errorMessage.value,
+  (newVal) => {
+    if (newVal) {
+      // Show toast or handle error
+      useGlobalToastStore().show({message: newVal, type: 'error', life: 2000})
+    }
+  }
 )
 
 // ==========================
@@ -81,6 +116,7 @@ function handleTabChange(tab) {
 const isEditingProfile = ref(false)
 
 const editedProfile = ref({
+  username: '',
   displayName: '',
   bio: '',
   location: ''
@@ -88,6 +124,7 @@ const editedProfile = ref({
 
 function startEditingProfile() {
   editedProfile.value = {
+    username: userData.value.username,
     displayName: userData.value.displayName,
     bio: userData.value.bio,
     location: userData.value.location
@@ -99,12 +136,89 @@ function cancelEditingProfile() {
   isEditingProfile.value = false
 }
 
-function saveProfile() {
-  userData.value.displayName = editedProfile.value.displayName
-  userData.value.bio = editedProfile.value.bio
-  userData.value.location = editedProfile.value.location
-  isEditingProfile.value = false
+async function saveProfile() {
+  if(usernameTaken.value) return useGlobalToastStore().show({message: 'Username is already taken', type: 'error', life: 2000})
+  if(usernameError.value) return useGlobalToastStore().show({message: 'Username invalid', type: 'error', life: 2000})
+
+  if (!editedProfile.value.username || editedProfile.value.username.trim() === '') {
+    errorMessage.value = 'Username is required'
+    return
+  }
+
+  // Username validation - only letters, numbers, underscores, and dots allowed
+  const usernameRegex = /^[a-zA-Z0-9_.]+$/
+  if (!usernameRegex.test(editedProfile.value.username)) {
+    errorMessage.value = 'Username can only contain letters, numbers, _ and .'
+    return
+  }
+
+  loading.value = true
+  errorMessage.value = ''
+
+  try {
+    let result
+
+    const payload = {
+      username: editedProfile.value.username.trim(), // 🔥 IMPORTANT
+      full_name: editedProfile.value.displayName,
+      bio: editedProfile.value.bio,
+      location: editedProfile.value.location
+    }
+
+    // 🔥 Create vs Update
+    if (authStore.profile) {
+      result = await authStore.updateProfile(payload)
+    } else {
+      result = await authStore.createProfile(payload)
+    }
+
+    if (result.error) {
+      errorMessage.value = 'Failed to save profile'
+      return
+    }
+
+    // ✅ Sync UI
+    userData.value.displayName = editedProfile.value.displayName
+    userData.value.bio = editedProfile.value.bio
+    userData.value.location = editedProfile.value.location
+    userData.value.username = payload.username
+
+    isEditingProfile.value = false
+
+    useGlobalToastStore().show({
+      message: 'Profile saved',
+      type: 'success',
+      life: 3000
+    })
+
+  } catch (err) {
+    console.error(err)
+    errorMessage.value = 'Unexpected error while saving'
+  } finally {
+    loading.value = false
+  }
 }
+
+watch(
+  () => editedProfile.value.username,
+  (newVal) => {
+    clearTimeout(usernameTimeout)
+
+    if (!newVal || newVal.trim() === '') return
+
+    checkingUsername.value = true
+
+    usernameTimeout = setTimeout(async () => {
+      const exists = await authStore.checkUsernameExists(
+        newVal.trim(),
+        authStore.user?.id
+      )
+
+      usernameTaken.value = exists
+      checkingUsername.value = false
+    }, 400)
+  }
+)
 
 // ==========================
 // SETTINGS OPTIONS (FIX)
@@ -149,7 +263,8 @@ async function handleSignOut() {
     const { error } = await signOut()
 
     if (error) {
-      errorMessage.value = error.message || 'Sign out failed'
+      errorMessage.value = 'Sign out failed'
+      console.error('Sign out error:', error)
       return
     }
 
@@ -238,6 +353,11 @@ async function handleSignOut() {
 
           <!-- View Mode -->
           <div v-if="!isEditingProfile" class="space-y-4">
+      
+            <div>
+              <label class="label-title-secondary">Username</label>
+              <p class="text-gray-900">{{ userData.username || 'Not set' }}</p>
+            </div>
             <div>
               <label class="label-title-secondary">Display Name</label>
               <p class="text-gray-900">{{ userData.displayName || 'Not set' }}</p>
@@ -254,6 +374,34 @@ async function handleSignOut() {
 
           <!-- Edit Mode -->
           <div v-else class="space-y-4">
+            <div>
+              <label class="label-title-secondary">Username</label>
+              <input 
+                v-model="editedProfile.username"
+                type="text"
+                maxlength="20"
+                class="select-dropdown"
+                :class="{ 'border-red-500': usernameError }"
+                @keydown.space.prevent
+              />
+              
+              <div v-if="userData.username != editedProfile.username">
+                <p v-if="usernameError" class="text-red-600 text-sm mt-1">
+                  {{ usernameError }}
+                </p>
+                <p v-else-if="checkingUsername" class="text-sm text-gray-500 mt-1">
+                  Checking username...
+                </p>
+  
+                <p v-else-if="usernameTaken" class="text-sm text-red-500 mt-1">
+                  Username is already taken
+                </p>
+  
+                <p v-else-if="editedProfile.username" class="text-sm text-green-500 mt-1">
+                  Username is available
+                </p>
+              </div>
+            </div>
             <div>
               <label class="label-title-secondary">Display Name</label>
               <input 
