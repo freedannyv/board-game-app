@@ -248,14 +248,150 @@ function changePassword() {
   console.log('Change password')
 }
 
-function handleAvatarUpload(event) {
-  const file = event.target.files?.[0]
-  if (file) {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      userData.value.avatar = e.target?.result
+const uploadAvatar = async (file) => {
+  if (!authStore.user) return { error: 'No user' }
+
+  const supabase = useSupabaseClient()
+  const userId = authStore.user.id
+
+  const fileExt = file.name.split('.').pop()
+  const filePath = `${userId}/avatar.${fileExt}`
+
+  try {
+    // Upload (overwrite existing)
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(filePath, file, {
+        upsert: true
+      })
+
+    if (uploadError) {
+      console.error(uploadError)
+      return { error: uploadError }
     }
+
+    // Get public URL
+    const { data } = supabase.storage
+      .from('avatars')
+      .getPublicUrl(filePath)
+
+    const publicUrl = data.publicUrl
+
+    // Save to profile
+    const { error: updateError } = await authStore.updateProfile({
+      avatar_url: publicUrl
+    })
+
+    if (updateError) {
+      return { error: updateError }
+    }
+
+    return { url: publicUrl, error: null }
+
+  } catch (err) {
+    console.error(err)
+    return { error: err }
+  }
+}
+
+async function handleAvatarUpload(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+
+  const supabase = useSupabaseClient()
+  const user = authStore.user
+  if (!user) return
+
+  try {
+    // ==========================
+    // 🧠 Step 1: Load image
+    // ==========================
+    const img = new Image()
+    const reader = new FileReader()
+
+    const imageLoaded = new Promise((resolve, reject) => {
+      reader.onload = (e) => {
+        img.src = e.target.result
+      }
+      img.onload = () => resolve()
+      img.onerror = reject
+    })
+
     reader.readAsDataURL(file)
+    await imageLoaded
+
+    // ==========================
+    // 🧠 Step 2: Resize (max 512px)
+    // ==========================
+    const maxSize = 512
+    let { width, height } = img
+
+    if (width > height) {
+      if (width > maxSize) {
+        height *= maxSize / width
+        width = maxSize
+      }
+    } else {
+      if (height > maxSize) {
+        width *= maxSize / height
+        height = maxSize
+      }
+    }
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0, width, height)
+
+    // ==========================
+    // 🧠 Step 3: Convert to JPEG
+    // ==========================
+    const blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.8) // quality: 0.8
+    )
+
+    // ==========================
+    // 🧠 Step 4: Upload (overwrite)
+    // ==========================
+    const filePath = `${user.id}/avatar.jpg`
+
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(filePath, blob, {
+        upsert: true,
+        contentType: 'image/jpeg'
+      })
+
+    if (uploadError) {
+      console.error(uploadError)
+      return
+    }
+
+    // ==========================
+    // 🧠 Step 5: Get URL + bust cache
+    // ==========================
+    const { data } = supabase.storage
+      .from('avatars')
+      .getPublicUrl(filePath)
+
+    const publicUrl = `${data.publicUrl}?t=${Date.now()}`
+
+    // ==========================
+    // 🧠 Step 6: Save to profile
+    // ==========================
+    await authStore.updateProfile({
+      avatar_url: publicUrl
+    })
+
+    // ==========================
+    // 🧠 Step 7: Update UI instantly
+    // ==========================
+    userData.value.avatar = publicUrl
+
+  } catch (err) {
+    console.error('Avatar upload failed:', err)
   }
 }
 
@@ -315,6 +451,18 @@ watch(() => editedProfile.value.country, (countryCode) => {
 
   cities.value = allCities
 })
+
+const locationDisplay = computed(() => {
+  if (!userData.value.city && !userData.value.country) {
+    return 'Not set'
+  }
+
+  const country = Country.getCountryByCode(userData.value.country)
+
+  if (!userData.value.city) return country.name
+
+  return `${userData.value.city}, ${country.name}`
+})
 </script>
 
 <template>
@@ -325,16 +473,8 @@ watch(() => editedProfile.value.country, (countryCode) => {
         <!-- Avatar -->
           <div class="relative">
             <div class="w-24 h-24 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
-              <img 
-                v-if="userData.avatar" 
-                :src="userData.avatar" 
-                :alt="userData.displayName"
-                class="w-full h-full object-cover"
-              />
-              <Icon 
-                v-else 
-                name="mdi:account" 
-                class="w-24 h-24 text-gray-400"
+              <AvatarImage
+                classes="w-full h-full object-cover"
               />
             </div>
             <label class="absolute bottom-0 right-0 bg-indigo-600 text-white p-2 rounded-full cursor-pointer hover:bg-indigo-700 transition-colors">
@@ -402,7 +542,7 @@ watch(() => editedProfile.value.country, (countryCode) => {
             </div>
             <div>
               <label class="label-title-secondary">Location</label>
-              <p class="text-gray-900">{{ `${userData.city}, ${Country.getCountryByCode(userData.country)?.name}` || 'Not set' }}</p>
+              <p class="text-gray-900">{{ locationDisplay }}</p>
             </div>
           </div>
 
@@ -453,7 +593,8 @@ watch(() => editedProfile.value.country, (countryCode) => {
                 placeholder="Tell us about yourself..."
               />
             </div>
-<div>
+
+            <div>
               <label class="label-title-secondary">Country</label>
               <select v-model="editedProfile.country" class="select-dropdown">
                 <option v-for="c in countries" :key="c.isoCode" :value="c.isoCode">
@@ -461,11 +602,16 @@ watch(() => editedProfile.value.country, (countryCode) => {
                 </option>
               </select>
             </div>
-            <select v-model="editedProfile.city" class="select-dropdown">
-              <option v-for="city in cities" :key="city.name" :value="city.name">
-                {{ city.name }}
-              </option>
-            </select>
+            
+            <div v-if="editedProfile.country">
+              <label class="label-title-secondary">City</label>
+              <select v-model="editedProfile.city" class="select-dropdown">
+                <option v-for="city in cities" :key="city.name" :value="city.name">
+                  {{ city.name }}
+                </option>
+              </select>
+            </div>
+
             <div class="flex gap-3">
               <button
                 @click="saveProfile"
